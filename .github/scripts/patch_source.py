@@ -266,6 +266,24 @@ source = source.replace(
 # Remove an orphaned GUI click handler: playerNames is not a declared setting.
 source = "\n".join(line for line in source.splitlines() if "playerNames=!playerNames" not in line) + "\n"
 
+
+# BoshHack finder upgrades: 200-block scan distance and category-specific colors.
+source = source.replace("int r = Math.min(range, 32);", "int r = Math.min(range, 200);")
+source = source.replace("slider(g,\"Range\",selected.range,8,32,", "slider(g,\"Range\",selected.range,8,200,")
+source = source.replace("clamp(parseInt(p.getProperty(k+\".range\"), m.range), 8, 32)", "clamp(parseInt(p.getProperty(k+\".range\"), m.range), 8, 200)")
+source = source.replace("if (b == Blocks.CHEST) return chests;", "if (b == Blocks.CHEST) return chests;\n            if (b == Blocks.ENDER_CHEST) return true;")
+source = source.replace("if (b instanceof ShulkerBoxBlock) return shulkers;", "if (b instanceof ShulkerBoxBlock) return shulkers;\n            if (b == Blocks.CRAFTING_TABLE || b == Blocks.FURNACE || b == Blocks.BLAST_FURNACE || b == Blocks.SMOKER || b == Blocks.ANVIL || b == Blocks.CHIPPED_ANVIL || b == Blocks.DAMAGED_ANVIL || b == Blocks.ENCHANTING_TABLE || b == Blocks.GRINDSTONE || b == Blocks.SMITHING_TABLE || b == Blocks.STONECUTTER || b == Blocks.LOOM || b == Blocks.CARTOGRAPHY_TABLE || b == Blocks.FLETCHING_TABLE || b == Blocks.BREWING_STAND) return true;")
+source = source.replace("int outlineColor = withOpacity(module.color, module.opacity / 100.0f * pulse);\n            int fillColor = withOpacity(module.color, module.fillOpacity / 100.0f);", "int baseColor = highlightColor(block, module.color);\n            int outlineColor = withOpacity(baseColor, module.opacity / 100.0f * pulse);\n            int fillColor = withOpacity(baseColor, module.fillOpacity / 100.0f);")
+source = source.replace("    private static int withOpacity(int argb, float opacity) {", """    private static int highlightColor(Block block, int fallback) {
+        if (block == Blocks.ENDER_CHEST) return 0xFFFFD52E;
+        if (block instanceof ShulkerBoxBlock) return 0xFFFF4545;
+        if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) return 0xFF3995FF;
+        if (block == Blocks.CRAFTING_TABLE || block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER || block == Blocks.ANVIL || block == Blocks.CHIPPED_ANVIL || block == Blocks.DAMAGED_ANVIL || block == Blocks.ENCHANTING_TABLE || block == Blocks.GRINDSTONE || block == Blocks.SMITHING_TABLE || block == Blocks.STONECUTTER || block == Blocks.LOOM || block == Blocks.CARTOGRAPHY_TABLE || block == Blocks.FLETCHING_TABLE || block == Blocks.BREWING_STAND) return 0xFF36D66B;
+        return fallback;
+    }
+
+    private static int withOpacity(int argb, float opacity) {""")
+
 java_path.write_text(source)
 
 build = build_path.read_text()
