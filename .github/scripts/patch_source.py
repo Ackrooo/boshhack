@@ -26,6 +26,14 @@ for before, after in replacements.items():
     source = source.replace(before, after)
 source = re.sub(r"\bGuiGraphics\b", "GuiGraphicsExtractor", source)
 source = source.replace(
+    "import net.minecraft.client.renderer.rendertype.RenderTypes;",
+    "import net.minecraft.client.renderer.rendertype.RenderTypes;" + chr(10)
+    + "import net.minecraft.client.renderer.rendertype.RenderSetup;" + chr(10)
+    + "import net.minecraft.client.renderer.RenderPipelines;" + chr(10)
+    + "import com.mojang.renderpearl.api.pipeline.RenderPipeline;" + chr(10)
+    + "import java.util.Optional;"
+)
+source = source.replace(
     "(!STORAGE.enabled && !SPAWNERS.enabled)",
     "(!STORAGE.enabled && !SPAWNERS.enabled && !CUSTOM_BLOCKS.enabled)"
 )
@@ -34,6 +42,20 @@ source = source.replace(
 source = source.replace(
     "    private static int tick;",
     "    private static int tick;" + chr(10) + "    private static BlockPos lastScanOrigin = null;" + chr(10) + "    private static int lastScanTick = -100;"
+)
+source = source.replace(
+    "    private static int lastScanTick = -100;",
+    "    private static int lastScanTick = -100;" + chr(10)
+    + "    private static final RenderPipeline THROUGH_WALLS_LINES = RenderPipelines.register("
+    + chr(10) + "            RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)"
+    + chr(10) + "                    .withLocation(Identifier.fromNamespaceAndPath(MOD_ID, \"pipeline/lines_through_walls\"))"
+    + chr(10) + "                    .withDepthStencilState(Optional.empty())"
+    + chr(10) + "                    .build()"
+    + chr(10) + "    );"
+    + chr(10) + "    private static final RenderType THROUGH_WALLS_LINE_TYPE = RenderType.create("
+    + chr(10) + "            \"boshhack:lines_through_walls\","
+    + chr(10) + "            RenderSetup.builder(THROUGH_WALLS_LINES).createRenderSetup()"
+    + chr(10) + "    );"
 )
 source = source.replace(
     "            if ((tick & 3) == 0) scan(client);",
@@ -84,7 +106,7 @@ render_block = '''    private static void renderHighlights(net.fabricmc.fabric.a
                         (entry, buffer) -> box(buffer, entry, x, y, z, x + 1, y + 1, z + 1, fillColor));
             }
             if (module.mode == Mode.OUTLINE || module.mode == Mode.OUTLINE_FILL || module.mode == Mode.GLOW) {
-                RenderType lineType = module.throughWalls ? RenderTypes.linesTranslucent() : RenderTypes.lines();
+                RenderType lineType = module.throughWalls ? THROUGH_WALLS_LINE_TYPE : RenderTypes.lines();
                 submits.submitCustomGeometry(pose, lineType,
                         (entry, buffer) -> boxLines(buffer, entry, x, y, z, x + 1, y + 1, z + 1, outlineColor, module.lineWidth));
                 if (module.mode == Mode.GLOW) {
