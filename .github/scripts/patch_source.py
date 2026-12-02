@@ -202,7 +202,7 @@ source = source.replace(
 )
 
 # Remove an orphaned GUI click handler: playerNames is not a declared setting.
-source = "\\n".join(line for line in source.splitlines() if "playerNames=!playerNames" not in line) + "\\n"
+source = "\n".join(line for line in source.splitlines() if "playerNames=!playerNames" not in line) + "\n"
 
 java_path.write_text(source)
 
