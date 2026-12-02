@@ -285,6 +285,31 @@ source = source.replace("    private static int withOpacity(int argb, float opac
     private static int withOpacity(int argb, float opacity) {""")
 
 
+
+# Avoid synchronous config-file writes on every slider drag event. Save dirty settings
+# at most once per second on the client tick thread.
+source = source.replace(
+    "    private static int lastScanTick = -100;",
+    "    private static int lastScanTick = -100;" + chr(10)
+    + "    private static boolean configDirty = false;" + chr(10)
+    + "    private static int lastConfigSaveTick = 0;"
+)
+source = source.replace(
+    "            tick++;",
+    "            tick++;" + chr(10) + "            flushConfigIfNeeded();"
+)
+source = source.replace(
+    "    private static void saveConfig() { Config.save(); }",
+    """    private static void saveConfig() { configDirty = true; }
+    private static void flushConfigIfNeeded() {
+        if (configDirty && tick - lastConfigSaveTick >= 20) {
+            Config.save();
+            configDirty = false;
+            lastConfigSaveTick = tick;
+        }
+    }"""
+)
+
 # Replace the cubic block-by-block scan with Minecraft 26.3's palette-aware chunk search.
 # ChunkAccess.findBlocks skips sections whose palettes cannot contain a target block.
 scan_start = source.index("    private static void scan(Minecraft mc) {")
