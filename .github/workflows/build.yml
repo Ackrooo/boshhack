@@ -106,3 +106,5 @@ jobs:
 # Rebuild after the 200-block range and category-color update.
 
 # Rebuild with palette-aware scan and scrollable GUI fixes.
+
+# Rebuild after final scroll bounds adjustment.
