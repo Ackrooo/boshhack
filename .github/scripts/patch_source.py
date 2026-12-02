@@ -284,6 +284,123 @@ source = source.replace("    private static int withOpacity(int argb, float opac
 
     private static int withOpacity(int argb, float opacity) {""")
 
+
+# Replace the cubic block-by-block scan with Minecraft 26.3's palette-aware chunk search.
+# ChunkAccess.findBlocks skips sections whose palettes cannot contain a target block.
+scan_start = source.index("    private static void scan(Minecraft mc) {")
+scan_end = source.index("    private static void renderHighlights(", scan_start)
+scan_block = """    private static void scan(Minecraft mc) {
+        if (mc.level == null || mc.player == null
+                || (!STORAGE.enabled && !SPAWNERS.enabled && !CUSTOM_BLOCKS.enabled)) {
+            FOUND.clear();
+            return;
+        }
+
+        int range = 0;
+        if (STORAGE.enabled) range = Math.max(range, STORAGE.range);
+        if (SPAWNERS.enabled) range = Math.max(range, SPAWNERS.range);
+        if (CUSTOM_BLOCKS.enabled) range = Math.max(range, CUSTOM_BLOCKS.range);
+        if (range <= 0) {
+            FOUND.clear();
+            return;
+        }
+
+        BlockPos origin = mc.player.blockPosition();
+        lastScanOrigin = origin.immutable();
+        lastScanTick = tick;
+        int rangeSquared = range * range;
+        int minChunkX = Math.floorDiv(origin.getX() - range, 16);
+        int maxChunkX = Math.floorDiv(origin.getX() + range, 16);
+        int minChunkZ = Math.floorDiv(origin.getZ() - range, 16);
+        int maxChunkZ = Math.floorDiv(origin.getZ() + range, 16);
+        Set<BlockPos> next = new HashSet<>();
+
+        java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> target =
+                state -> {
+                    Block block = state.getBlock();
+                    return (STORAGE.enabled && STORAGE.matches(block))
+                            || (SPAWNERS.enabled && block == Blocks.SPAWNER)
+                            || (CUSTOM_BLOCKS.enabled && CUSTOM_BLOCKS.matches(block));
+                };
+
+        for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                var chunk = mc.level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                chunk.findBlocks(target, (pos, state) -> {
+                    if (pos.distSqr(origin) <= rangeSquared) next.add(pos.immutable());
+                });
+            }
+        }
+
+        FOUND.clear();
+        FOUND.addAll(next);
+    }
+
+"""
+source = source[:scan_start] + scan_block + source[scan_end:]
+
+# Range is 8-200 in both the visual slider and its click/drag handler.
+source = source.replace('slider(g,"Range",selected.range,8,32,', 'slider(g,"Range",selected.range,8,200,')
+source = source.replace('clickSlider(mx,my,y+162,8,32,', 'clickSlider(mx,my,y+162,8,200,')
+
+# Make the panel fit shorter screens and give the content area real wheel scrolling.
+source = source.replace(
+    "        private int panelX, panelY, panelW = 820, panelH = 560;",
+    "        private int panelX, panelY, panelW = 820, panelH = 560;\\n        private int scrollOffset = 0;"
+)
+source = source.replace(
+    "panelX = (width-panelW)/2; panelY=(height-panelH)/2;",
+    "panelH = Math.min(560, Math.max(360, height - 40)); panelX = (width-panelW)/2; panelY=(height-panelH)/2;"
+)
+source = source.replace(
+    "            if (tab == 2) drawAppearance(g,mx,my); else if (settings) drawSettings(g,mx,my); else drawModules(g,mx,my);",
+    """            g.enableScissor(panelX+170,panelY+62,panelX+panelW-12,panelY+panelH-68);
+            g.pose().pushMatrix();
+            g.pose().translate(0.0F, -scrollOffset);
+            if (tab == 2) drawAppearance(g,mx,my); else if (settings) drawSettings(g,mx,my); else drawModules(g,mx,my);
+            g.pose().popMatrix();
+            g.disableScissor();"""
+)
+source = source.replace(
+    "            double mx = event.x(), my = event.y();",
+    "            double mx = event.x(), my = event.y();\\n            double contentMy = my + scrollOffset;"
+)
+source = source.replace("handleAppearanceClick(mx, my); return true;", "handleAppearanceClick(mx, contentMy); return true;")
+source = source.replace("clickCard(STORAGE,mx,my,panelY+130)", "clickCard(STORAGE,mx,contentMy,panelY+130)")
+source = source.replace("clickCard(SPAWNERS,mx,my,panelY+215)", "clickCard(SPAWNERS,mx,contentMy,panelY+215)")
+source = source.replace("clickCard(CUSTOM_BLOCKS,mx,my,panelY+300)", "clickCard(CUSTOM_BLOCKS,mx,contentMy,panelY+300)")
+source = source.replace("else if(settings){ handleSettingClick(mx,my); }", "else if(settings){ handleSettingClick(mx,contentMy); }")
+source = source.replace(
+    "if (event.button() == 1 && settings) { handleSettingClick(event.x(), event.y()); return true; }",
+    "if (event.button() == 1 && settings) { handleSettingClick(event.x(), event.y() + scrollOffset); return true; }"
+)
+scroll_method = """        @Override public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+            if (mouseX < panelX+170 || mouseX > panelX+panelW-12
+                    || mouseY < panelY+62 || mouseY > panelY+panelH-68) {
+                return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+            }
+            int contentHeight = settings ? 475 : (tab == 2 ? 390 : 386);
+            int visibleHeight = panelH - 130;
+            int maxScroll = Math.max(0, contentHeight - visibleHeight);
+            scrollOffset = Math.max(0, Math.min(maxScroll,
+                    scrollOffset - (int)Math.round(scrollY * 28.0)));
+            return true;
+        }
+
+"""
+if "        @Override public boolean mouseScrolled(double mouseX" not in source:
+    source = source.replace("        @Override public boolean isPauseScreen()", scroll_method + "        @Override public boolean isPauseScreen()")
+
+# Reset the scroll position when navigating to another page or module.
+source = source.replace("tab=0;settings=false;return true;", "tab=0;settings=false;scrollOffset=0;return true;")
+source = source.replace("tab=1;settings=false;return true;", "tab=1;settings=false;scrollOffset=0;return true;")
+source = source.replace("tab=2;settings=false;return true;", "tab=2;settings=false;scrollOffset=0;return true;")
+source = source.replace("selected=STORAGE;settings=true;return true;", "selected=STORAGE;settings=true;scrollOffset=0;return true;")
+source = source.replace("selected=SPAWNERS;settings=true;return true;", "selected=SPAWNERS;settings=true;scrollOffset=0;return true;")
+source = source.replace("selected=CUSTOM_BLOCKS;settings=true;return true;", "selected=CUSTOM_BLOCKS;settings=true;scrollOffset=0;return true;")
+source = source.replace("selected=m;settings=true;", "selected=m;settings=true;scrollOffset=0;")
+
 java_path.write_text(source)
 
 build = build_path.read_text()
