@@ -30,6 +30,28 @@ source = source.replace(
     "(!STORAGE.enabled && !SPAWNERS.enabled && !CUSTOM_BLOCKS.enabled)"
 )
 
+# Reduce the expensive world scan: scan only when the player moves or once per second.
+source = source.replace(
+    "    private static int tick;\\n",
+    "    private static int tick;\\n    private static BlockPos lastScanOrigin = null;\\n    private static int lastScanTick = -100;\\n"
+)
+source = source.replace(
+    "            if ((tick & 3) == 0) scan(client);",
+    "            if (client.player != null && (lastScanOrigin == null || lastScanOrigin.distSqr(client.player.blockPosition()) >= 4 || tick - lastScanTick >= 20)) scan(client);"
+)
+source = source.replace(
+    "        if (mc.level == null || mc.player == null || (!STORAGE.enabled && !SPAWNERS.enabled)) {",
+    "        if (mc.level == null || mc.player == null || (!STORAGE.enabled && !SPAWNERS.enabled && !CUSTOM_BLOCKS.enabled)) {"
+)
+source = source.replace(
+    "        BlockPos origin = mc.player.blockPosition();\\n        Set<BlockPos> next = new HashSet<>();",
+    "        BlockPos origin = mc.player.blockPosition();\\n        lastScanOrigin = origin.immutable();\\n        lastScanTick = tick;\\n        Set<BlockPos> next = new HashSet<>();"
+)
+source = source.replace(
+    "        for (BlockPos p : BlockPos.betweenClosed(origin.offset(-r, -r, -r), origin.offset(r, r, r))) {\\n            Block block = mc.level.getBlockState(p).getBlock();",
+    "        int radiusSquared = r * r;\\n        for (BlockPos p : BlockPos.betweenClosed(origin.offset(-r, -r, -r), origin.offset(r, r, r))) {\\n            if (p.distSqr(origin) > radiusSquared) continue;\\n            Block block = mc.level.getBlockState(p).getBlock();"
+)
+
 render_start = source.index("    private static void renderHighlights(")
 render_end = source.index("    public enum Mode", render_start)
 render_block = '''    private static void renderHighlights(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx) {
