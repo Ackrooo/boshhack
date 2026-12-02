@@ -191,11 +191,11 @@ input_block = r'''        @Override public boolean mouseDragged(MouseButtonEvent
 source = source[:drag_start] + input_block + source[pause_start:]
 
 source = source.replace(
-    /\s*if \(selected != CUSTOM_BLOCKS && my>=y\+408 && my<=y\+440 && mx>=x\+390 && mx<=x\+650\) \{ playerEsp=!playerEsp; saveConfig\(\); return; \}\n/g,
+    "            if (selected != CUSTOM_BLOCKS && my>=y+408 && my<=y+440 && mx>=x+390 && mx<=x+650) { playerEsp=!playerEsp; saveConfig(); return; }\n",
     ""
 )
 source = source.replace(
-    /\s*if \(selected != CUSTOM_BLOCKS && my>=y\+474 && my<=y\+505 && mx>=x\+390\) \{ playerRange=.*?return; \}\n/g,
+    "            if (selected != CUSTOM_BLOCKS && my>=y+474 && my<=y+505 && mx>=x+390) { playerRange=Math.max(8,Math.min(256,playerRange+(mx>x+515?16:-16))); saveConfig(); return; }\n",
     ""
 )
 
