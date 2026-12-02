@@ -32,7 +32,7 @@ render_start = source.index("    private static void renderHighlights(")
 render_end = source.index("    public enum Mode", render_start)
 render_block = r'''    private static void renderHighlights(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || (FOUND.isEmpty() && !playerEsp)) return;
+        if (mc.level == null || mc.player == null || FOUND.isEmpty()) return;
 
         PoseStack pose = ctx.poseStack();
         Vec3 cam = ctx.levelState().cameraRenderState.pos;
@@ -71,18 +71,6 @@ render_block = r'''    private static void renderHighlights(net.fabricmc.fabric.
             }
         }
 
-        if (playerEsp) {
-            for (Player target : mc.level.players()) {
-                if (target == mc.player || target.isSpectator()) continue;
-                if (target.distanceToSqr(mc.player) > (double) playerRange * playerRange) continue;
-                AABB bb = target.getBoundingBox();
-                int color = playerColor;
-                submits.submitCustomGeometry(pose, RenderTypes.linesTranslucent(),
-                        (entry, buffer) -> boxLines(buffer, entry,
-                                (float) bb.minX, (float) bb.minY, (float) bb.minZ,
-                                (float) bb.maxX, (float) bb.maxY, (float) bb.maxZ, color, 2.0f));
-            }
-        }
         pose.popPose();
     }
 
@@ -203,8 +191,12 @@ input_block = r'''        @Override public boolean mouseDragged(MouseButtonEvent
 source = source[:drag_start] + input_block + source[pause_start:]
 
 source = source.replace(
-    '            if (selected != CUSTOM_BLOCKS && my>=y+440 && my<=y+475 && mx>=x+390 && mx<=x+650) { playerNames=!playerNames; saveConfig(); return; }\n',
-    ''
+    /\s*if \(selected != CUSTOM_BLOCKS && my>=y\+408 && my<=y\+440 && mx>=x\+390 && mx<=x\+650\) \{ playerEsp=!playerEsp; saveConfig\(\); return; \}\n/g,
+    ""
+)
+source = source.replace(
+    /\s*if \(selected != CUSTOM_BLOCKS && my>=y\+474 && my<=y\+505 && mx>=x\+390\) \{ playerRange=.*?return; \}\n/g,
+    ""
 )
 
 java_path.write_text(source)
@@ -213,3 +205,10 @@ build = build_path.read_text()
 build = build.replace('implementation "net.fabricmc:fabric-loader:', 'modImplementation "net.fabricmc:fabric-loader:')
 build = build.replace('implementation "net.fabricmc.fabric-api:fabric-api:', 'modImplementation "net.fabricmc.fabric-api:fabric-api:')
 build_path.write_text(build)
+
+if len(sys.argv) > 3:
+    readme_path = Path(sys.argv[3])
+    if readme_path.exists():
+        readme = readme_path.read_text()
+        readme = "\n".join(line for line in readme.splitlines() if "Player ESP" not in line)
+        readme_path.write_text(readme + "\n")
