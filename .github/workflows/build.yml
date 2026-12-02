@@ -29,6 +29,14 @@ jobs:
           unzip -q BoshHack-Complete-Source.zip -d source
           find source -maxdepth 8 -type f | sort
 
+      - name: Upload extracted source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoshHack-Extracted-Source
+          path: source/BoshHack/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Audit project configuration and source APIs
         shell: bash
         run: |
