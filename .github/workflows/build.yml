@@ -29,15 +29,11 @@ jobs:
           unzip -q BoshHack-Complete-Source.zip -d source
           find source -maxdepth 4 -type f | sort | head -200
 
-      - name: Set up Gradle 9.6
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.6'
-
       - name: Build project
         shell: bash
         run: |
           set -euo pipefail
+          gradle --version
           BUILD_FILE="$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)"
           if [ -z "$BUILD_FILE" ]; then
             echo "::error::No Gradle build file found in the source archive."
