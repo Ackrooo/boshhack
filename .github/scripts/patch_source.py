@@ -30,7 +30,7 @@ source = source.replace(
 
 render_start = source.index("    private static void renderHighlights(")
 render_end = source.index("    public enum Mode", render_start)
-render_block = r'''    private static void renderHighlights(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx) {
+render_block = '''    private static void renderHighlights(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || FOUND.isEmpty()) return;
 
@@ -122,7 +122,7 @@ source = source.replace(
 
 click_start = source.index("        @Override public boolean mouseClicked(")
 click_end = source.index("        private void handleAppearanceClick", click_start)
-click_block = r'''        @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+click_block = '''        @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             double mx = event.x(), my = event.y();
             if (event.button() != 1) return super.mouseClicked(event, doubleClick);
             if(mx>=panelX+240&&mx<=panelX+325&&my>=panelY+8&&my<=panelY+40){tab=0;settings=false;return true;}
@@ -159,7 +159,7 @@ source = source.replace(
 
 drag_start = source.index("        @Override public boolean mouseDragged(")
 pause_start = source.index("        @Override public boolean isPauseScreen()", drag_start)
-input_block = r'''        @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+input_block = '''        @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
             if (event.button() == 1 && settings) { handleSettingClick(event.x(), event.y()); return true; }
             return super.mouseDragged(event, dx, dy);
         }
