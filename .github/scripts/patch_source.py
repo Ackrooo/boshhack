@@ -347,7 +347,7 @@ source = source.replace('clickSlider(mx,my,y+162,8,32,', 'clickSlider(mx,my,y+16
 # Make the panel fit shorter screens and give the content area real wheel scrolling.
 source = source.replace(
     "        private int panelX, panelY, panelW = 820, panelH = 560;",
-    "        private int panelX, panelY, panelW = 820, panelH = 560;\\n        private int scrollOffset = 0;"
+    "        private int panelX, panelY, panelW = 820, panelH = 560;" + chr(10) + "        private int scrollOffset = 0;"
 )
 source = source.replace(
     "panelX = (width-panelW)/2; panelY=(height-panelH)/2;",
@@ -364,7 +364,7 @@ source = source.replace(
 )
 source = source.replace(
     "            double mx = event.x(), my = event.y();",
-    "            double mx = event.x(), my = event.y();\\n            double contentMy = my + scrollOffset;"
+    "            double mx = event.x(), my = event.y();" + chr(10) + "            double contentMy = my + scrollOffset;"
 )
 source = source.replace("handleAppearanceClick(mx, my); return true;", "handleAppearanceClick(mx, contentMy); return true;")
 source = source.replace("clickCard(STORAGE,mx,my,panelY+130)", "clickCard(STORAGE,mx,contentMy,panelY+130)")
