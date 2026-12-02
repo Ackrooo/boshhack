@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           ROOT="$(dirname "$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)")"
-          python3 .github/scripts/patch_source.py "$ROOT/src/main/java/com/boshack/BoshHackClient.java" "$ROOT/build.gradle" "$ROOT/README.txt"
+          python3 .github/scripts/patch_source.py "$ROOT/src/main/java/com/boshhack/BoshHackClient.java" "$ROOT/build.gradle" "$ROOT/README.txt"
           mkdir -p "$ROOT/src/client/java"
           if [ -d "$ROOT/src/main/java" ]; then
             cp -a "$ROOT/src/main/java/." "$ROOT/src/client/java/"
