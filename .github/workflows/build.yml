@@ -79,12 +79,13 @@ jobs:
               "InputConstants.Type.KEYSYM": "InputConstants.Type.KEYBOARD",
               "GLFW.GLFW_KEY_PAGE_DOWN": "InputConstants.KEY_PAGEDOWN",
               "client.setScreen(new ClickGui())": "client.gui.setScreen(new ClickGui())",
-              "GuiGraphics": "GuiGraphicsExtractor",
               "g.drawString(font,": "g.text(font,",
               "super.render(g,mx,my,delta)": "super.extractRenderState(g,mx,my,delta)",
           }
           for before, after in replacements.items():
               source = source.replace(before, after)
+          import re
+          source = re.sub(r"\bGuiGraphics\b", "GuiGraphicsExtractor", source)
 
           source = source.replace(
               "(!STORAGE.enabled && !SPAWNERS.enabled)",
