@@ -32,8 +32,8 @@ source = source.replace(
 
 # Reduce the expensive world scan: scan only when the player moves or once per second.
 source = source.replace(
-    "    private static int tick;\\n",
-    "    private static int tick;\\n    private static BlockPos lastScanOrigin = null;\\n    private static int lastScanTick = -100;\\n"
+    "    private static int tick;",
+    "    private static int tick;\\n    private static BlockPos lastScanOrigin = null;\\n    private static int lastScanTick = -100;"
 )
 source = source.replace(
     "            if ((tick & 3) == 0) scan(client);",
