@@ -380,7 +380,7 @@ scroll_method = """        @Override public boolean mouseScrolled(double mouseX,
                     || mouseY < panelY+62 || mouseY > panelY+panelH-68) {
                 return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
             }
-            int contentHeight = settings ? 475 : (tab == 2 ? 390 : 386);
+            int contentHeight = settings ? 491 : (tab == 2 ? 406 : 402);
             int visibleHeight = panelH - 130;
             int maxScroll = Math.max(0, contentHeight - visibleHeight);
             scrollOffset = Math.max(0, Math.min(maxScroll,
