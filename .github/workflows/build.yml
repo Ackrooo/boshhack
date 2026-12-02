@@ -108,3 +108,5 @@ jobs:
 # Rebuild with palette-aware scan and scrollable GUI fixes.
 
 # Rebuild after final scroll bounds adjustment.
+
+# Rebuild after slider config-write throttling.
