@@ -55,17 +55,245 @@ jobs:
           echo "===== GUI/event methods ====="
           sed -n '300,510p' "$ROOT/src/main/java/com/boshhack/BoshHackClient.java"
 
-      - name: Place client code in Fabric client source set
+      - name: Port source to Minecraft 26.3 APIs
         shell: bash
         run: |
           set -euo pipefail
           ROOT="$(dirname "$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)")"
+          python3 - "$ROOT/src/main/java/com/boshhack/BoshHackClient.java" "$ROOT/build.gradle" <<'PY'
+          from pathlib import Path
+          import sys
+
+          java_path = Path(sys.argv[1])
+          build_path = Path(sys.argv[2])
+          source = java_path.read_text()
+
+          replacements = {
+              "import com.mojang.blaze3d.systems.RenderSystem;\n": "",
+              "import net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper;": "import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;",
+              "import net.minecraft.client.gui.GuiGraphics;": "import net.minecraft.client.gui.GuiGraphicsExtractor;",
+              "import net.minecraft.client.renderer.MultiBufferSource;": "import net.minecraft.client.renderer.SubmitNodeCollector;",
+              "import net.minecraft.client.renderer.RenderType;": "import net.minecraft.client.renderer.rendertype.RenderType;",
+              "import net.minecraft.client.renderer.RenderTypes;": "import net.minecraft.client.renderer.rendertype.RenderTypes;",
+              "import org.lwjgl.glfw.GLFW;": "import net.minecraft.client.input.MouseButtonEvent;\nimport net.minecraft.client.input.KeyEvent;\nimport net.minecraft.client.input.CharacterEvent;",
+              "InputConstants.Type.KEYSYM": "InputConstants.Type.KEYBOARD",
+              "GLFW.GLFW_KEY_PAGE_DOWN": "InputConstants.KEY_PAGEDOWN",
+              "client.setScreen(new ClickGui())": "client.gui.setScreen(new ClickGui())",
+              "GuiGraphics": "GuiGraphicsExtractor",
+              "g.drawString(font,": "g.text(font,",
+              "super.render(g,mx,my,delta)": "super.extractRenderState(g,mx,my,delta)",
+          }
+          for before, after in replacements.items():
+              source = source.replace(before, after)
+
+          source = source.replace(
+              "(!STORAGE.enabled && !SPAWNERS.enabled)",
+              "(!STORAGE.enabled && !SPAWNERS.enabled && !CUSTOM_BLOCKS.enabled)"
+          )
+
+          render_start = source.index("    private static void renderHighlights(")
+          render_end = source.index("    public enum Mode", render_start)
+          render_block = r'''    private static void renderHighlights(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext ctx) {
+          Minecraft mc = Minecraft.getInstance();
+          if (mc.level == null || mc.player == null || (FOUND.isEmpty() && !playerEsp)) return;
+
+          PoseStack pose = ctx.poseStack();
+          Vec3 cam = ctx.levelState().cameraRenderState.pos;
+          SubmitNodeCollector submits = ctx.submitNodeCollector();
+          pose.pushPose();
+          pose.translate(-cam.x, -cam.y, -cam.z);
+
+          for (BlockPos pos : FOUND) {
+              Block block = mc.level.getBlockState(pos).getBlock();
+              Module module = block == Blocks.SPAWNER && SPAWNERS.matches(block)
+                      ? SPAWNERS
+                      : (CUSTOM_BLOCKS.enabled && CUSTOM_BLOCKS.matches(block) ? CUSTOM_BLOCKS : STORAGE);
+              if (!module.enabled || pos.distSqr(mc.player.blockPosition()) > module.range * module.range) continue;
+              if (!module.matches(block)) continue;
+
+              float pulse = module.animation
+                      ? 0.82f + 0.18f * (float) ((Math.sin((tick + pos.asLong() % 37) * module.pulseSpeed * 0.06) + 1.0) * 0.5)
+                      : 1.0f;
+              int outlineColor = withOpacity(module.color, module.opacity / 100.0f * pulse);
+              int fillColor = withOpacity(module.color, module.fillOpacity / 100.0f);
+              float x = pos.getX(), y = pos.getY(), z = pos.getZ();
+
+              if (module.mode == Mode.FILL || module.mode == Mode.OUTLINE_FILL) {
+                  submits.submitCustomGeometry(pose, RenderTypes.debugFilledBox(),
+                          (entry, buffer) -> box(buffer, entry, x, y, z, x + 1, y + 1, z + 1, fillColor));
+              }
+              if (module.mode == Mode.OUTLINE || module.mode == Mode.OUTLINE_FILL || module.mode == Mode.GLOW) {
+                  RenderType lineType = module.throughWalls ? RenderTypes.linesTranslucent() : RenderTypes.lines();
+                  submits.submitCustomGeometry(pose, lineType,
+                          (entry, buffer) -> boxLines(buffer, entry, x, y, z, x + 1, y + 1, z + 1, outlineColor, module.lineWidth));
+                  if (module.mode == Mode.GLOW) {
+                      submits.submitCustomGeometry(pose, lineType,
+                              (entry, buffer) -> boxLines(buffer, entry, x - .025f, y - .025f, z - .025f,
+                                      x + 1.025f, y + 1.025f, z + 1.025f, withOpacity(module.color, module.opacity / 300.0f), module.lineWidth + 2.0f));
+                  }
+              }
+          }
+
+          if (playerEsp) {
+              for (Player target : mc.level.players()) {
+                  if (target == mc.player || target.isSpectator()) continue;
+                  if (target.distanceToSqr(mc.player) > (double) playerRange * playerRange) continue;
+                  AABB bb = target.getBoundingBox();
+                  int color = playerColor;
+                  submits.submitCustomGeometry(pose, RenderTypes.linesTranslucent(),
+                          (entry, buffer) -> boxLines(buffer, entry,
+                                  (float) bb.minX, (float) bb.minY, (float) bb.minZ,
+                                  (float) bb.maxX, (float) bb.maxY, (float) bb.maxZ, color, 2.0f));
+              }
+          }
+          pose.popPose();
+      }
+
+      private static int withOpacity(int argb, float opacity) {
+          int alpha = Math.max(0, Math.min(255, Math.round(((argb >>> 24) & 0xFF) * Math.max(0.0f, Math.min(1.0f, opacity)))));
+          return (argb & 0x00FFFFFF) | (alpha << 24);
+      }
+
+      private static void boxLines(VertexConsumer v, PoseStack.Pose pose,
+                                   float x1, float y1, float z1, float x2, float y2, float z2,
+                                   int color, float width) {
+          line(v, pose, x1,y1,z1, x2,y1,z1, color,width); line(v,pose,x2,y1,z1,x2,y1,z2,color,width);
+          line(v, pose, x2,y1,z2, x1,y1,z2, color,width); line(v,pose,x1,y1,z2,x1,y1,z1,color,width);
+          line(v, pose, x1,y2,z1, x2,y2,z1, color,width); line(v,pose,x2,y2,z1,x2,y2,z2,color,width);
+          line(v, pose, x2,y2,z2, x1,y2,z2, color,width); line(v,pose,x1,y2,z2,x1,y2,z1,color,width);
+          line(v, pose, x1,y1,z1, x1,y2,z1, color,width); line(v,pose,x2,y1,z1,x2,y2,z1,color,width);
+          line(v, pose, x2,y1,z2, x2,y2,z2, color,width); line(v,pose,x1,y1,z2,x1,y2,z2,color,width);
+      }
+
+      private static void line(VertexConsumer v, PoseStack.Pose pose,
+                               float x1,float y1,float z1,float x2,float y2,float z2,int color,float width) {
+          float nx=x2-x1, ny=y2-y1, nz=z2-z1;
+          v.addVertex(pose, x1,y1,z1).setColor(color).setNormal(pose,nx,ny,nz).setLineWidth(width);
+          v.addVertex(pose, x2,y2,z2).setColor(color).setNormal(pose,nx,ny,nz).setLineWidth(width);
+      }
+
+      private static void box(VertexConsumer v, PoseStack.Pose pose,
+                              float x1,float y1,float z1,float x2,float y2,float z2,int color) {
+          face(v,pose,x1,y1,z1,x2,y1,z2,color); face(v,pose,x1,y2,z1,x2,y2,z2,color);
+          face(v,pose,x1,y1,z1,x2,y2,z1,color); face(v,pose,x1,y1,z2,x2,y2,z2,color);
+          face(v,pose,x1,y1,z1,x1,y2,z2,color); face(v,pose,x2,y1,z1,x2,y2,z2,color);
+      }
+
+      private static void face(VertexConsumer v, PoseStack.Pose pose,
+                               float x1,float y1,float z1,float x2,float y2,float z2,int color) {
+          float minX=Math.min(x1,x2), maxX=Math.max(x1,x2), minY=Math.min(y1,y2), maxY=Math.max(y1,y2), minZ=Math.min(z1,z2), maxZ=Math.max(z1,z2);
+          v.addVertex(pose,minX,minY,minZ).setColor(color);
+          v.addVertex(pose,maxX,minY,maxZ).setColor(color);
+          v.addVertex(pose,maxX,maxY,maxZ).setColor(color);
+          v.addVertex(pose,minX,maxY,minZ).setColor(color);
+      }
+
+  '''
+          source = source[:render_start] + render_block + source[render_end:]
+
+          source = source.replace(
+              "        @Override public void render(GuiGraphicsExtractor g, int mx, int my, float delta) {",
+              "        @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {"
+          )
+
+          # 26.3 screen input records replace the pre-26.3 callbacks.
+          click_start = source.index("        @Override public boolean mouseClicked(")
+          click_end = source.index("        private void handleAppearanceClick", click_start)
+          click_block = r'''        @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+              double mx = event.x(), my = event.y();
+              if (event.button() != 1) return super.mouseClicked(event, doubleClick);
+              if(mx>=panelX+240&&mx<=panelX+325&&my>=panelY+8&&my<=panelY+40){tab=0;settings=false;return true;}
+              if(mx>=panelX+325&&mx<=panelX+420&&my>=panelY+8&&my<=panelY+40){tab=1;settings=false;return true;}
+              if(mx>=panelX+420&&mx<=panelX+545&&my>=panelY+8&&my<=panelY+40){tab=2;settings=false;return true;}
+              if (tab == 2) { handleAppearanceClick(mx, my); return true; }
+              if(mx>=panelX+20&&mx<=panelX+145&&my>=panelY+140&&my<=panelY+175){selected=STORAGE;settings=true;return true;}
+              if(mx>=panelX+20&&mx<=panelX+145&&my>=panelY+180&&my<=panelY+215){selected=SPAWNERS;settings=true;return true;}
+              if(mx>=panelX+20&&mx<=panelX+145&&my>=panelY+220&&my<=panelY+255){selected=CUSTOM_BLOCKS;settings=true;return true;}
+              if(!settings && tab==0){
+                  if(clickCard(STORAGE,mx,my,panelY+130)) return true;
+                  if(clickCard(SPAWNERS,mx,my,panelY+215)) return true;
+                  if(clickCard(CUSTOM_BLOCKS,mx,my,panelY+300)) return true;
+              } else if(settings){ handleSettingClick(mx,my); }
+              return super.mouseClicked(event, doubleClick);
+          }
+
+  '''
+          source = source[:click_start] + click_block + source[click_end:]
+
+          source = source.replace(
+              "clickSlider(my,y+90,100,0,100,",
+              "clickSlider(mx,my,y+90,0,100,"
+          ).replace(
+              "clickSlider(my,y+126,100,0,100,",
+              "clickSlider(mx,my,y+126,0,100,"
+          ).replace(
+              "clickSlider(my,y+162,100,8,32,",
+              "clickSlider(mx,my,y+162,8,32,"
+          ).replace(
+              "clickSlider(my,y+198,100,5,60,",
+              "clickSlider(mx,my,y+198,5,60,"
+          ).replace(
+              "clickSlider(my,y+234,100,1,40,",
+              "clickSlider(mx,my,y+234,1,40,"
+          )
+
+          source = source.replace(
+              "private boolean clickSlider(double my,int y,int ignored,int min,int max,java.util.function.IntConsumer set){ if(my>=y&&my<=y+26){ int sx=panelX+430; int value=(int)Math.round(min+(max-min)*Math.max(0,Math.min(1,(mouseX-sx)/250.0))); set.accept(value); saveConfig(); return true;} return false; }",
+              "private boolean clickSlider(double mx,double my,int y,int min,int max,java.util.function.IntConsumer set){ if(my>=y&&my<=y+26){ int sx=panelX+430; int value=(int)Math.round(min+(max-min)*Math.max(0,Math.min(1,(mx-sx)/250.0))); set.accept(value); saveConfig(); return true;} return false; }"
+          )
+
+          drag_start = source.index("        @Override public boolean mouseDragged(")
+          pause_start = source.index("        @Override public boolean isPauseScreen()", drag_start)
+          input_block = r'''        @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+              if (event.button() == 1 && settings) { handleSettingClick(event.x(), event.y()); return true; }
+              return super.mouseDragged(event, dx, dy);
+          }
+
+          @Override public boolean charTyped(CharacterEvent event) {
+              String typed = event.codepointAsString();
+              if (editingBlockIds && !typed.isEmpty() && typed.codePoints().noneMatch(Character::isISOControl)
+                      && customBlockIds.length() + typed.length() <= 240) {
+                  customBlockIds += typed;
+                  return true;
+              }
+              return super.charTyped(event);
+          }
+
+          @Override public boolean keyPressed(KeyEvent event) {
+              if (editingBlockIds) {
+                  if (event.isConfirmation() || event.isEscape()) { editingBlockIds = false; saveConfig(); return true; }
+                  if (event.key() == InputConstants.KEY_BACKSPACE && !customBlockIds.isEmpty()) {
+                      customBlockIds = customBlockIds.substring(0, customBlockIds.length() - 1);
+                      saveConfig();
+                      return true;
+                  }
+                  if (event.isPaste()) return true;
+              }
+              if (event.isEscape() && settings) { settings = false; editingBlockIds = false; return true; }
+              return super.keyPressed(event);
+          }
+  '''
+          source = source[:drag_start] + input_block + source[pause_start:]
+
+          # The old GUI had a dead playerNames toggle with no backing field.
+          source = source.replace(
+              '            if (selected != CUSTOM_BLOCKS && my>=y+440 && my<=y+475 && mx>=x+390 && mx<=x+650) { playerNames=!playerNames; saveConfig(); return; }\n',
+              ''
+          )
+
+          java_path.write_text(source)
+
+          build = build_path.read_text()
+          build = build.replace('implementation "net.fabricmc:fabric-loader:', 'modImplementation "net.fabricmc:fabric-loader:')
+          build = build.replace('implementation "net.fabricmc.fabric-api:fabric-api:', 'modImplementation "net.fabricmc.fabric-api:fabric-api:')
+          build_path.write_text(build)
+          PY
           mkdir -p "$ROOT/src/client/java"
           if [ -d "$ROOT/src/main/java" ]; then
             cp -a "$ROOT/src/main/java/." "$ROOT/src/client/java/"
             rm -rf "$ROOT/src/main/java"
           fi
-          echo "Client source files:"
+          echo "Patched client source files:"
           find "$ROOT/src/client/java" -type f -print
 
       - name: Build project
