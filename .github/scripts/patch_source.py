@@ -34,7 +34,7 @@ source = source.replace(
     + "import com.mojang.blaze3d.vertex.DefaultVertexFormat;" + chr(10)
     + "import com.mojang.renderpearl.api.pipeline.BlendFunction;" + chr(10)
     + "import com.mojang.renderpearl.api.pipeline.ColorTargetState;" + chr(10)
-    + "import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;"" + chr(10)
+    + "import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;" + chr(10)
     + "import com.mojang.renderpearl.api.pipeline.RenderPipeline;" + chr(10)
     + "import java.util.Optional;"
 )
