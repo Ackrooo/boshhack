@@ -29,6 +29,19 @@ jobs:
           unzip -q BoshHack-Complete-Source.zip -d source
           find source -maxdepth 8 -type f | sort
 
+      - name: Place client code in Fabric client source set
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(dirname "$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)")"
+          mkdir -p "$ROOT/src/client/java"
+          if [ -d "$ROOT/src/main/java" ]; then
+            cp -a "$ROOT/src/main/java/." "$ROOT/src/client/java/"
+            rm -rf "$ROOT/src/main/java"
+          fi
+          echo "Client source files:"
+          find "$ROOT/src/client/java" -type f -print
+
       - name: Build project
         shell: bash
         run: |
@@ -40,14 +53,7 @@ jobs:
             echo "::error::No Gradle build file found in the source archive."
             exit 1
           fi
-          ROOT="$(dirname "$BUILD_FILE")"
-          echo "===== build.gradle ====="
-          cat "$BUILD_FILE"
-          echo "===== gradle.properties ====="
-          cat "$ROOT/gradle.properties" || true
-          echo "===== settings.gradle ====="
-          cat "$ROOT/settings.gradle" || true
-          cd "$ROOT"
+          cd "$(dirname "$BUILD_FILE")"
           gradle --no-daemon build
 
       - name: Collect JAR files
