@@ -206,10 +206,15 @@ build = build.replace('implementation "net.fabricmc:fabric-loader:', 'modImpleme
 build = build.replace('implementation "net.fabricmc.fabric-api:fabric-api:', 'modImplementation "net.fabricmc.fabric-api:fabric-api:')
 
 # Minecraft 26.1+ uses the non-remapping Loom plugin: the loader is a
-# regular Java dependency, while Fabric API remains a remapped mod dependency.
+# regular Java dependencies; this Loom plugin does not create modImplementation.
 build = build.replace(
     'modImplementation "net.fabricmc:fabric-loader:',
     'implementation "net.fabricmc:fabric-loader:'
+)
+
+build = build.replace(
+    'modImplementation "net.fabricmc.fabric-api:fabric-api:',
+    'implementation "net.fabricmc.fabric-api:fabric-api:'
 )
 
 build_path.write_text(build)
