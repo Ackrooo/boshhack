@@ -30,9 +30,15 @@ source = source.replace(
     "import net.minecraft.client.renderer.rendertype.RenderTypes;" + chr(10)
     + "import net.minecraft.client.renderer.rendertype.RenderSetup;" + chr(10)
     + "import net.minecraft.client.renderer.RenderPipelines;" + chr(10)
+    + "import net.minecraft.client.renderer.BindGroupLayouts;" + chr(10)
+    + "import com.mojang.blaze3d.vertex.DefaultVertexFormat;" + chr(10)
+    + "import com.mojang.renderpearl.api.pipeline.BlendFunction;" + chr(10)
+    + "import com.mojang.renderpearl.api.pipeline.ColorTargetState;" + chr(10)
+    + "import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;"" + chr(10)
     + "import com.mojang.renderpearl.api.pipeline.RenderPipeline;" + chr(10)
     + "import java.util.Optional;"
 )
+
 source = source.replace(
     "(!STORAGE.enabled && !SPAWNERS.enabled)",
     "(!STORAGE.enabled && !SPAWNERS.enabled && !CUSTOM_BLOCKS.enabled)"
@@ -46,8 +52,20 @@ source = source.replace(
 source = source.replace(
     "    private static int lastScanTick = -100;",
     "    private static int lastScanTick = -100;" + chr(10)
-    + "    private static final RenderPipeline THROUGH_WALLS_LINES = RenderPipelines.register("
-    + chr(10) + "            RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)"
+    + "    private static final RenderPipeline.Snippet BOSH_LINES_SNIPPET = RenderPipeline.builder()"
+    + chr(10) + "            .withBindGroupLayout(BindGroupLayouts.GLOBALS)"
+    + chr(10) + "            .withBindGroupLayout(BindGroupLayouts.PROJECTION)"
+    + chr(10) + "            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)"
+    + chr(10) + "            .withBindGroupLayout(BindGroupLayouts.FOG)"
+    + chr(10) + "            .withVertexShader(\"core/rendertype_lines\")"
+    + chr(10) + "            .withFragmentShader(\"core/rendertype_lines\")"
+    + chr(10) + "            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))"
+    + chr(10) + "            .withCull(false)"
+    + chr(10) + "            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH)"
+    + chr(10) + "            .withPrimitiveTopology(PrimitiveTopology.LINES)"
+    + chr(10) + "            .buildSnippet();"
+    + chr(10) + "    private static final RenderPipeline THROUGH_WALLS_LINES = RenderPipelines.register("
+    + chr(10) + "            RenderPipeline.builder(BOSH_LINES_SNIPPET)"
     + chr(10) + "                    .withLocation(Identifier.fromNamespaceAndPath(MOD_ID, \"pipeline/lines_through_walls\"))"
     + chr(10) + "                    .withDepthStencilState(Optional.empty())"
     + chr(10) + "                    .build()"
