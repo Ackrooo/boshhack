@@ -102,3 +102,5 @@ jobs:
           path: dist/*.jar
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild after the 200-block range and category-color update.
