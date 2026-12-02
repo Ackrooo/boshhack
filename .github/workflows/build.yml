@@ -1,0 +1,70 @@
+name: Build BoshHack JAR
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'BoshHack-Complete-Source.zip'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract source archive
+        run: |
+          mkdir source
+          unzip -q BoshHack-Complete-Source.zip -d source
+          echo "Archive contents:"
+          find source -maxdepth 4 -type f | sort | head -200
+
+      - name: Build project
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(find source -type f \\( -name gradlew -o -name build.gradle -o -name build.gradle.kts -o -name pom.xml \\) -print -quit | xargs -r dirname)"
+          if [ -z "$ROOT" ]; then
+            echo "::error::No Gradle or Maven build file found in the source archive."
+            exit 1
+          fi
+          cd "$ROOT"
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon build
+          elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
+            gradle --no-daemon build
+          elif [ -f pom.xml ]; then
+            mvn -B package
+          fi
+
+      - name: Collect JAR files
+        shell: bash
+        run: |
+          mkdir -p dist
+          find source -type f -path '*/build/libs/*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} dist/ \\;
+          find source -type f -path '*/target/*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} dist/ \\;
+          if [ -z "$(find dist -type f -name '*.jar' -print -quit)" ]; then
+            echo "::error::Build completed but no distributable JAR was produced."
+            exit 1
+          fi
+          ls -lh dist
+
+      - name: Upload built JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoshHack-JAR
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 14
