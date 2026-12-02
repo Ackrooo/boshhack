@@ -6,6 +6,7 @@ on:
     paths:
       - 'BoshHack-Complete-Source.zip'
       - '.github/workflows/build.yml'
+      - '.github/scripts/**'
 
 permissions:
   contents: read
