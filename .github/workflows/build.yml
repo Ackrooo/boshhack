@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir source
           unzip -q BoshHack-Complete-Source.zip -d source
-          find source -maxdepth 4 -type f | sort | head -200
+          find source -maxdepth 8 -type f | sort
 
       - name: Build project
         shell: bash
@@ -41,6 +41,12 @@ jobs:
             exit 1
           fi
           ROOT="$(dirname "$BUILD_FILE")"
+          echo "===== build.gradle ====="
+          cat "$BUILD_FILE"
+          echo "===== gradle.properties ====="
+          cat "$ROOT/gradle.properties" || true
+          echo "===== settings.gradle ====="
+          cat "$ROOT/settings.gradle" || true
           cd "$ROOT"
           gradle --no-daemon build
 
