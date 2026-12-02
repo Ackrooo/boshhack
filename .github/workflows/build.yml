@@ -29,6 +29,24 @@ jobs:
           unzip -q BoshHack-Complete-Source.zip -d source
           find source -maxdepth 8 -type f | sort
 
+      - name: Audit project configuration and source APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$(dirname "$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)")"
+          echo "===== build.gradle ====="
+          cat "$ROOT/build.gradle"
+          echo "===== gradle.properties ====="
+          cat "$ROOT/gradle.properties"
+          echo "===== settings.gradle ====="
+          cat "$ROOT/settings.gradle"
+          echo "===== fabric.mod.json ====="
+          cat "$ROOT/src/main/resources/fabric.mod.json"
+          echo "===== Java imports and declarations ====="
+          sed -n '1,190p' "$ROOT/src/main/java/com/boshhack/BoshHackClient.java"
+          echo "===== GUI/event methods ====="
+          sed -n '300,510p' "$ROOT/src/main/java/com/boshhack/BoshHackClient.java"
+
       - name: Place client code in Fabric client source set
         shell: bash
         run: |
