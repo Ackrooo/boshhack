@@ -29,37 +29,29 @@ jobs:
           unzip -q BoshHack-Complete-Source.zip -d source
           find source -maxdepth 4 -type f | sort | head -200
 
+      - name: Set up Gradle 9.6
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6'
+
       - name: Build project
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="$(dirname "$(find source -type f -name gradlew -print -quit)")"
-          if [ "$ROOT" = "." ] || [ -z "$ROOT" ]; then
-            ROOT="$(dirname "$(find source -type f \( -name build.gradle -o -name build.gradle.kts -o -name pom.xml \) -print -quit)")"
-          fi
-          if [ "$ROOT" = "." ] || [ -z "$ROOT" ]; then
-            echo "::error::No Gradle wrapper or build file found in the source archive."
+          BUILD_FILE="$(find source -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)"
+          if [ -z "$BUILD_FILE" ]; then
+            echo "::error::No Gradle build file found in the source archive."
             exit 1
           fi
+          ROOT="$(dirname "$BUILD_FILE")"
           cd "$ROOT"
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew --no-daemon build
-          elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
-            gradle --no-daemon build
-          elif [ -f pom.xml ]; then
-            mvn -B package
-          else
-            echo "::error::Could not locate a supported build file."
-            exit 1
-          fi
+          gradle --no-daemon build
 
       - name: Collect JAR files
         shell: bash
         run: |
           mkdir -p dist
           while IFS= read -r jar; do cp "$jar" dist/; done < <(find source -type f -path '*/build/libs/*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar')
-          while IFS= read -r jar; do cp "$jar" dist/; done < <(find source -type f -path '*/target/*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar')
           if [ -z "$(find dist -type f -name '*.jar' -print -quit)" ]; then
             echo "::error::Build completed but no distributable JAR was produced."
             exit 1
