@@ -5,6 +5,8 @@ import sys
 java_path = Path(sys.argv[1])
 build_path = Path(sys.argv[2])
 source = java_path.read_text()
+# The archive stores this Java file with escaped line breaks; restore real newlines first.
+source = source.replace("\\n", "\n")
 
 replacements = {
     "import com.mojang.blaze3d.systems.RenderSystem;\n": "",
