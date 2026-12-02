@@ -35,7 +35,7 @@ jobs:
           name: BoshHack-Extracted-Source
           path: source/BoshHack/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 8
 
       - name: Audit project configuration and source APIs
         shell: bash
